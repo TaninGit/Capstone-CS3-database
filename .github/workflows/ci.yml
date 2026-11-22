@@ -1,0 +1,53 @@
+name: Database CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-database:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: capstone_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d capstone_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run database scripts and checks
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+
+          psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f scripts/init.sql
+          psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock.sql
+          psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_02_prerequisites_free_electives.sql
+          psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_03_registrar_users_plans.sql
+          psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_04_reviews.sql
+
+          result="$(psql -h localhost -U postgres -d capstone_test -X -A -t -f scripts/check.sql)"
+          printf '%s\n' "$result"
+
+          if grep -Fq '❌' <<< "$result"; then
+            echo "Database checks failed"
+            exit 1
+          fi
+
+          review_counts="$(psql -h localhost -U postgres -d capstone_test -X -A -t -c "SELECT count(*), count(*) FILTER (WHERE status = 'visible'), count(*) FILTER (WHERE status = 'hidden') FROM reviews")"
+          if [[ "$review_counts" != "16|15|1" ]]; then
+            echo "Review seed check failed: expected 16 reviews (15 visible, 1 hidden), got $review_counts"
+            exit 1
+          fi
