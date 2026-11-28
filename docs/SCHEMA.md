@@ -1,6 +1,6 @@
 # planIT Database Schema
 
-ฐานข้อมูล PostgreSQL ของ planIT มี 20 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
+ฐานข้อมูล PostgreSQL ของ planIT มี 21 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
 
 Backend ใช้ `spring.jpa.hibernate.ddl-auto=validate` — คอลัมน์ที่ entity map ต้องมีใน DB ไม่งั้น start ไม่ขึ้น (คอลัมน์ที่ DB มีเกินไม่เป็นไร) แก้ schema แล้วต้องแก้ entity ใน PR ฝั่ง backend คู่กัน
 
@@ -31,6 +31,8 @@ erDiagram
     courses ||--o{ study_plan_courses : planned
     users ||--o{ reviews : writes
     courses ||--o{ reviews : "reviewed"
+    users ||--o{ saved_courses : saves
+    courses ||--o{ saved_courses : "saved"
     courses ||--o{ course_tags : tagged
     tags ||--o{ course_tags : tags
 
@@ -124,6 +126,11 @@ erDiagram
         int user_id FK
         int course_id FK
         int overall_rating
+    }
+    saved_courses {
+        int saved_course_id PK
+        int user_id FK
+        int course_id FK
     }
     registrar_students {
         varchar student_id PK
@@ -295,20 +302,3 @@ LEFT JOIN student_course_grades g ON g.enrollment_id = e.enrollment_id
 WHERE e.student_id = '67130500004'
 ORDER BY 1, 2, 3;
 ```
-
-## Open items
-
-- [ ] เก็บหน่วยกิตวิชาเลือกหมวด 2.2 ต่อเทอมต่อ track ตามเล่ม (เช่น FE ปี 3/1 = 3 หน่วยกิต) ให้ planner บอกได้ว่าเทอมนั้นต้องเลือกอีกกี่หน่วยกิต
-- [ ] ตรวจชื่อไทยวิชา LNG/SSC และชื่ออังกฤษ/หน่วยกิต GEN212, GEN222, GEN225, GEN354 กับเอกสารจริง
-
-- [ ] API หลายแผนที่ยังไม่ทำ (sprint ถัดไป): เปลี่ยนชื่อ, เปลี่ยน track, ตั้งเป็นแผนหลัก, ลบแผน (แผนหลักลบไม่ได้ และต้องเหลืออย่างน้อย 1 แผน)
-
-Backend ต้องแก้ตาม schema ชุดนี้:
-
-- [ ] Entity `Track`: `track_name`/`description` → `track_name_th/en`, `description_th/en` เพิ่ม `trackGroup`, `sortOrder` และลบ `parseTrackName()` (ไม่แก้ = start ไม่ขึ้น)
-- [ ] เพิ่ม entity `TrackGroup`, `RelatedTrack` แทน group ที่ hardcode "ทั่วไป" และ related ที่คืนทุก track
-- [ ] ตัด `code` กับ `isUserTrack` ออกจาก DTO, ส่ง `choiceGroup` ใน `TrackCourseDto`
-- [ ] Curriculum summary เรียงตาม `curriculum_categories.sort_order`
-- [ ] Entity `StudyPlan`: `track` ต้อง nullable (ตอนนี้ `nullable = false`)
-- [ ] Entity `StudyPlanCourse` (ยังไม่มี): PK `study_plan_course_id` เดี่ยว ไม่ใช่ composite, ไม่มีคอลัมน์ `status`
-- [ ] สร้าง study plan ให้อัตโนมัติตอนเปิด planner ครั้งแรก
