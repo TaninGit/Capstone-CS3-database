@@ -15,7 +15,7 @@ CREATE TABLE "users" (
   "email" varchar(255) UNIQUE NOT NULL,
   "first_name" varchar(100) NOT NULL,
   "last_name" varchar(100) NOT NULL,
-  "display_name" varchar(100) NOT NULL,
+  "display_name" varchar(30) NOT NULL,
   "role" user_role NOT NULL DEFAULT 'student',
   "created_at" timestamp NOT NULL,
   "updated_at" timestamp NOT NULL
