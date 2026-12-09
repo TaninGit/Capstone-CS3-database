@@ -165,6 +165,7 @@ CREATE TABLE "reviews" (
   "overall_rating" int NOT NULL,
   "difficulty_rating" int NOT NULL,
   "workload_rating" int NOT NULL,
+  "use_display_name" boolean NOT NULL DEFAULT false,
   "comment" text,
   "status" review_status NOT NULL DEFAULT 'visible',
   "created_at" timestamp NOT NULL,
