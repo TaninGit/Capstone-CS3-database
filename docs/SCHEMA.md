@@ -1,6 +1,6 @@
 # planIT Database Schema
 
-ฐานข้อมูล PostgreSQL ของ planIT มี 21 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
+ฐานข้อมูล PostgreSQL ของ planIT มี 24 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
 
 Backend ใช้ `spring.jpa.hibernate.ddl-auto=validate` — คอลัมน์ที่ entity map ต้องมีใน DB ไม่งั้น start ไม่ขึ้น (คอลัมน์ที่ DB มีเกินไม่เป็นไร) แก้ schema แล้วต้องแก้ entity ใน PR ฝั่ง backend คู่กัน
 
@@ -33,6 +33,13 @@ erDiagram
     courses ||--o{ reviews : "reviewed"
     users ||--o{ saved_courses : saves
     courses ||--o{ saved_courses : "saved"
+    users ||--o| user_points : has
+    users ||--o{ point_transactions : "earns/spends"
+    reviews |o--o| point_transactions : "earned from"
+    courses |o--o{ point_transactions : "unlocked with"
+    users ||--o{ review_unlocks : unlocks
+    courses ||--o{ review_unlocks : "unlocked"
+    point_transactions ||--o| review_unlocks : "paid by"
     courses ||--o{ course_tags : tagged
     tags ||--o{ course_tags : tags
 
@@ -225,11 +232,15 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 | `reviews` | รีวิวรายวิชา 1 คนต่อ 1 วิชา แก้/ลบไม่ได้ | unique (`user_id`, `course_id`), `overall_rating`, `difficulty_rating`, `workload_rating`, `comment`, `status` |
 | `saved_courses` | วิชาที่นักศึกษาบันทึกไว้ (favorite) | unique (`user_id`, `course_id`), `created_at` |
 | `tags`, `course_tags` | tag ของรายวิชา (ยังไม่มีข้อมูล) | `tag_name` (unique) |
+| `user_points` | ยอดแต้มปัจจุบัน 1 แถวต่อ user | PK `user_id`, `balance` (CHECK >= 0) |
+| `point_transactions` | ประวัติได้/ใช้แต้ม (append-only) | `user_id`, `amount` (บวก = ได้, ลบ = ใช้), `type`, `review_id` (earn_review), `course_id` (spend_unlock), `balance_after`; unique `review_id` ของ earn_review, unique `user_id` ของ signup_bonus |
+| `review_unlocks` | วิชาที่ปลดล็อกรีวิวเต็มแล้ว (ถาวร) | unique (`user_id`, `course_id`), `point_transaction_id` (unique) |
 
 | enum | ค่า |
 | --- | --- |
 | `user_role` | `student`, `staff`, `admin` |
 | `review_status` | `visible`, `hidden` |
+| `point_transaction_type` | `signup_bonus`, `earn_review`, `spend_unlock` |
 
 - วิชาเดียวกันวางแผนได้หลายเทอม (ติด F แล้ววางแผนลงซ้ำ) แต่ไม่ซ้ำในเทอมเดียวกัน plan ไม่เก็บสถานะ: ลงจริงหรือไม่ดูจาก `registrar_enrollments` ผลการเรียนดูจาก `student_course_grades`
 - หลายแผน: ข้อมูลทะเบียนไม่ได้บันทึกลงแผน แต่รวมตอนเปิดดู ทุกแผนจึงเห็นเทอมที่ผ่านไปแล้วเหมือนกัน ต่างกันแค่ track กับวิชาที่วางแผนในอนาคต
@@ -237,6 +248,7 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 - สร้างแผนใหม่เป็นแผนเปล่าเสมอ (ไม่คัดลอกจากแผนอื่น) แผนแรกของ user ระบบสร้างให้ชื่อ "แผนที่ 1" และเป็นแผนหลักอัตโนมัติ
 - plan เก็บเฉพาะวิชาที่นักศึกษาเพิ่มเอง วิชาบังคับ planner ดึงจาก `curriculum_category_courses` กับ `track_courses` อัตโนมัติ
 - `study_year`/`study_semester` เป็นชั้นปีของนักศึกษา ไม่ใช่ปีการศึกษา (ต่างจาก mock ทะเบียน)
+- แต้ม: ได้จากรีวิวหลังผ่าน AI Scanner, Staff ซ่อนรีวิวทีหลังไม่หักคืน, ปลดล็อกวิชาครั้งเดียวถาวร — backend ต้อง insert `point_transactions` + update `user_points` (+ insert `review_unlocks` ถ้าปลดล็อก) ใน DB transaction เดียว
 - ปีที่เกิน 4 ไม่เก็บใน DB: frontend แสดงตารางเปล่า max(`study_year`)+1 จนกว่าจะเพิ่มวิชา
 
 ## Mock ระบบทะเบียนและเกรด

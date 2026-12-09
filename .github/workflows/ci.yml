@@ -37,6 +37,7 @@ jobs:
           psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_02_prerequisites_free_electives.sql
           psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_03_registrar_users_plans.sql
           psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_04_reviews.sql
+          psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_05_points.sql
 
           result="$(psql -h localhost -U postgres -d capstone_test -X -A -t -f scripts/check.sql)"
           printf '%s\n' "$result"

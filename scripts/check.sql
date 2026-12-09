@@ -20,6 +20,11 @@ WITH checks (sort, item, actual, expected) AS (
     (118, 'rows: student_course_grades',       (SELECT count(*) FROM student_course_grades),       104),
     (120, 'plans: user ที่มีแผนหลักไม่ครบ 1', (SELECT count(*) FROM (SELECT user_id FROM study_plans GROUP BY user_id HAVING count(*) FILTER (WHERE is_default) <> 1) z), 0),
     (121, 'plans: user ที่มีเกิน 5 แผน',      (SELECT count(*) FROM (SELECT user_id FROM study_plans GROUP BY user_id HAVING count(*) > 5) z), 0),
+    (122, 'rows: user_points',                 (SELECT count(*) FROM user_points),                 5),
+    (123, 'rows: point_transactions',          (SELECT count(*) FROM point_transactions),          25),
+    (124, 'rows: review_unlocks',              (SELECT count(*) FROM review_unlocks),              4),
+    (125, 'points: balance ≠ ผลรวม transaction', (SELECT count(*) FROM user_points p WHERE p.balance <> (SELECT COALESCE(sum(amount), 0) FROM point_transactions t WHERE t.user_id = p.user_id)), 0),
+    (126, 'points: balance_after ไม่ตรงยอดสะสม', (SELECT count(*) FROM (SELECT balance_after, sum(amount) OVER (PARTITION BY user_id ORDER BY created_at, point_transaction_id) AS running FROM point_transactions) z WHERE balance_after <> running), 0),
     (119, 'fn: mock_clone_student',            (SELECT count(*) FROM pg_proc WHERE proname = 'mock_clone_student'), 1),
     (201, 'credits: รวมทุกหมวด = total_credits', (SELECT sum(required_credits) FROM curriculum_categories),
                                                  (SELECT total_credits FROM curriculum_versions WHERE academic_year = 2567))
