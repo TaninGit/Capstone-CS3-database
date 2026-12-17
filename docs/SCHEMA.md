@@ -30,6 +30,7 @@ erDiagram
     study_plans ||--o{ study_plan_courses : contains
     courses ||--o{ study_plan_courses : planned
     users ||--o{ reviews : writes
+    users |o--o{ reviews : moderates
     courses ||--o{ reviews : "reviewed"
     users ||--o{ saved_courses : saves
     courses ||--o{ saved_courses : "saved"
@@ -137,6 +138,8 @@ erDiagram
         int user_id FK
         int course_id FK
         int overall_rating
+        review_status status
+        int moderated_by FK
     }
     saved_courses {
         int saved_course_id PK
@@ -233,7 +236,7 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 | `users_invitations` | อีเมลที่ Admin เชิญล่วงหน้าพร้อม role | `email` (unique), `role` (default `staff`) |
 | `study_plans` | แผนการเรียนของนักศึกษา 1 คนมีได้หลายแผน (BE จำกัดไม่เกิน 5) | `user_id`, `curriculum_version_id`, `track_id` (NULL = ยังไม่เลือก track), `plan_name`, `is_default` (แผนหลัก ได้แผนเดียวต่อ user — unique index) |
 | `study_plan_courses` | วิชาที่นักศึกษาเพิ่มเองใน plan | PK `study_plan_course_id`, unique (`study_plan_id`, `course_id`, `study_year`, `study_semester`), `study_year` (1–4+), `study_semester` (1–2) |
-| `reviews` | รีวิวรายวิชา 1 คนต่อ 1 วิชา แก้/ลบไม่ได้ | unique (`user_id`, `course_id`), `overall_rating`, `difficulty_rating`, `workload_rating`, `comment`, `status` |
+| `reviews` | รีวิวรายวิชา 1 คนต่อ 1 วิชา แก้/ลบไม่ได้ | unique (`user_id`, `course_id`), `overall_rating`, `difficulty_rating`, `workload_rating`, `comment`, `status` (index), `moderated_by` (FK → `users`, Staff ที่จัดการ), `moderation_reason`, `moderated_at`; `hidden` / `deleted` ต้องมี moderated_* ครบ (CHECK) |
 | `saved_courses` | วิชาที่นักศึกษาบันทึกไว้ (favorite) | unique (`user_id`, `course_id`), `created_at` |
 | `tags`, `course_tags` | tag ของรายวิชา (ยังไม่มีข้อมูล) | `tag_name` (unique) |
 | `user_points` | ยอดแต้มปัจจุบัน 1 แถวต่อ user | PK `user_id`, `balance` (CHECK >= 0) |
@@ -245,7 +248,7 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 | enum | ค่า |
 | --- | --- |
 | `user_role` | `student`, `staff`, `admin` |
-| `review_status` | `visible`, `hidden` |
+| `review_status` | `pending`, `approved`, `flagged`, `hidden`, `deleted` (`pending` / `flagged` เผื่อ AI Scanner; หน้าเว็บแสดงเฉพาะ `approved`) |
 | `point_transaction_type` | `signup_bonus`, `earn_review`, `spend_unlock`, `spend_shop` |
 | `shop_item_category` | `frame`, `badge`, `name_color` |
 
