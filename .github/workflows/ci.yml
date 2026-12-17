@@ -47,8 +47,8 @@ jobs:
             exit 1
           fi
 
-          review_counts="$(psql -h localhost -U postgres -d capstone_test -X -A -t -c "SELECT count(*), count(*) FILTER (WHERE status = 'visible'), count(*) FILTER (WHERE status = 'hidden') FROM reviews")"
-          if [[ "$review_counts" != "16|15|1" ]]; then
-            echo "Review seed check failed: expected 16 reviews (15 visible, 1 hidden), got $review_counts"
+          review_counts="$(psql -h localhost -U postgres -d capstone_test -X -A -t -c "SELECT count(*), count(*) FILTER (WHERE status = 'approved'), count(*) FILTER (WHERE status = 'hidden'), count(*) FILTER (WHERE status = 'deleted') FROM reviews")"
+          if [[ "$review_counts" != "16|14|1|1" ]]; then
+            echo "Review seed check failed: expected 16 reviews (14 approved, 1 hidden, 1 deleted), got $review_counts"
             exit 1
           fi

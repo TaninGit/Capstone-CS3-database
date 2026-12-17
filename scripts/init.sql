@@ -4,9 +4,13 @@ CREATE TYPE "user_role" AS ENUM (
   'admin'
 );
 
+-- pending / flagged เผื่อ AI Scanner (ยังไม่ใช้ใน R2)
 CREATE TYPE "review_status" AS ENUM (
-  'visible',
-  'hidden'
+  'pending',
+  'approved',
+  'flagged',
+  'hidden',
+  'deleted'
 );
 
 CREATE TABLE "users" (
@@ -167,9 +171,15 @@ CREATE TABLE "reviews" (
   "workload_rating" int NOT NULL,
   "use_display_name" boolean NOT NULL DEFAULT false,
   "comment" text,
-  "status" review_status NOT NULL DEFAULT 'visible',
+  "status" review_status NOT NULL DEFAULT 'approved',
+  "moderated_by" int,
+  "moderation_reason" text,
+  "moderated_at" timestamp,
   "created_at" timestamp NOT NULL,
-  "updated_at" timestamp NOT NULL
+  "updated_at" timestamp NOT NULL,
+  -- hidden / deleted ต้องบอกได้ว่าใครทำ เพราะอะไร เมื่อไหร่
+  CHECK ("status" NOT IN ('hidden', 'deleted')
+         OR ("moderated_by" IS NOT NULL AND "moderation_reason" IS NOT NULL AND "moderated_at" IS NOT NULL))
 );
 
 -- วิชาบังคับก่อน
@@ -227,6 +237,8 @@ CREATE UNIQUE INDEX ON "tracks" ("curriculum_version_id", "track_name_en");
 
 CREATE UNIQUE INDEX ON "reviews" ("user_id", "course_id");
 
+CREATE INDEX ON "reviews" ("status");
+
 CREATE UNIQUE INDEX ON "study_plan_courses" ("study_plan_id", "course_id", "study_year", "study_semester");
 
 -- 1 user มีได้หลายแผน (BE จำกัดไม่เกิน 5) แต่แผนหลัก (is_default) ได้แผนเดียว
@@ -277,6 +289,8 @@ ALTER TABLE "study_plan_courses" ADD FOREIGN KEY ("course_id") REFERENCES "cours
 ALTER TABLE "reviews" ADD FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "reviews" ADD FOREIGN KEY ("course_id") REFERENCES "courses" ("course_id") DEFERRABLE INITIALLY IMMEDIATE;
+
+ALTER TABLE "reviews" ADD FOREIGN KEY ("moderated_by") REFERENCES "users" ("user_id") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "course_prerequisites" ADD FOREIGN KEY ("course_id") REFERENCES "courses" ("course_id") DEFERRABLE INITIALLY IMMEDIATE;
 
