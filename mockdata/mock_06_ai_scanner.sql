@@ -47,7 +47,7 @@ WHERE EXISTS (
 
 -- 2) review_scans ของรีวิวข้อ 1 (error 1 แถว, flag 3 แถว)
 INSERT INTO review_scans (review_id, verdict, category, reason, model, latency_ms, created_at)
-SELECT r.review_id, v.verdict, v.category, v.reason, 'claude-haiku-5-5', v.latency_ms, r.created_at + v.after
+SELECT r.review_id, v.verdict, v.category, v.reason, 'typhoon-mock', v.latency_ms, r.created_at + v.after
 FROM (VALUES
   ('67130500004', 'INT140', 'error', 'scanner_error',   'AI ไม่ตอบภายในเวลาที่กำหนด (timeout)', 30000, interval '30 seconds'),
   ('67130500005', 'INT130', 'flag',  'spam',            'โฆษณาขายบริการ ไม่เกี่ยวกับรายวิชา',    1450,  interval '3 seconds'),
@@ -60,7 +60,7 @@ JOIN reviews r ON r.user_id = u.user_id AND r.course_id = c.course_id;
 
 -- 3) pass ของรีวิว approved ที่มี comment (เวลาเดียวกับ earn_review ใน mock_05)
 INSERT INTO review_scans (review_id, verdict, model, latency_ms, created_at)
-SELECT review_id, 'pass', 'claude-haiku-5-5', 800 + (review_id * 137) % 900, created_at + interval '5 minutes'
+SELECT review_id, 'pass', 'typhoon-mock', 800 + (review_id * 137) % 900, created_at + interval '5 minutes'
 FROM reviews
 WHERE status = 'approved' AND comment IS NOT NULL;
 
