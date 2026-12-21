@@ -49,7 +49,7 @@ WHERE EXISTS (
 INSERT INTO review_scans (review_id, verdict, category, reason, model, latency_ms, created_at)
 SELECT r.review_id, v.verdict, v.category, v.reason, 'typhoon-mock', v.latency_ms, r.created_at + v.after
 FROM (VALUES
-  ('67130500004', 'INT140', 'error', 'scanner_error',   'AI ไม่ตอบภายในเวลาที่กำหนด (timeout)', 30000, interval '30 seconds'),
+  ('67130500004', 'INT140', 'error', NULL,              'TIMEOUT', 30000, interval '30 seconds'),
   ('67130500005', 'INT130', 'flag',  'spam',            'โฆษณาขายบริการ ไม่เกี่ยวกับรายวิชา',    1450,  interval '3 seconds'),
   ('67130500004', 'INT150', 'flag',  'profanity',       'มีคำหยาบ',                                1210,  interval '3 seconds'),
   ('68130500002', 'INT131', 'flag',  'personal_attack', 'ดูถูกผู้อื่น ไม่ได้รีวิวตัวรายวิชา',       1680,  interval '3 seconds')

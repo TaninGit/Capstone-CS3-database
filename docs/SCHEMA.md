@@ -275,7 +275,7 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
                        └► (flag) flagged ─► Staff: approved / hidden
   ผู้เขียนแก้ flagged / hidden ─► pending (scan ใหม่)
   ```
-  - `review_scans.verdict` → `category`: `pass` = ว่าง, `flag` = `spam` / `profanity` / `off_topic` / `personal_attack` (ต้องมี), `error` = `scanner_error` หรือว่าง (CHECK)
+  - `review_scans.verdict` → `category`: `pass` = ว่าง, `flag` = `spam` / `profanity` / `off_topic` / `personal_attack` (ต้องมี), `error` = ว่าง (ล้มเหลว 1 ครั้ง) หรือ `scanner_error` (ครั้งที่ 3 → flagged) (CHECK)
   - `error` = AI ล่ม/timeout รีวิวยังเป็น `pending` ให้ retry job หยิบไป scan ใหม่ (เรียง `updated_at` เก่าสุดก่อน)
   - `scan_attempts` = จำนวนครั้งที่ scan ตั้งแต่แก้ไขล่าสุด: BE +1 ใน transaction เดียวกับ insert `review_scans`, reset เป็น 0 (+ อัปเดต `updated_at`) เมื่อผู้เขียนแก้รีวิว ใช้จำกัดจำนวน retry
   - แต้ม `earn_review` ให้ครั้งแรกที่ได้ `pass` เท่านั้น (unique index เดิม กันได้แต้มซ้ำเมื่อแก้แล้ว scan ใหม่)
