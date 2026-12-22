@@ -1,6 +1,6 @@
 # planIT Database Schema
 
-ฐานข้อมูล PostgreSQL ของ planIT มี 26 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
+ฐานข้อมูล PostgreSQL ของ planIT มี 27 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
 
 Backend ใช้ `spring.jpa.hibernate.ddl-auto=validate` — คอลัมน์ที่ entity map ต้องมีใน DB ไม่งั้น start ไม่ขึ้น (คอลัมน์ที่ DB มีเกินไม่เป็นไร) แก้ schema แล้วต้องแก้ entity ใน PR ฝั่ง backend คู่กัน
 
@@ -30,7 +30,9 @@ erDiagram
     study_plans ||--o{ study_plan_courses : contains
     courses ||--o{ study_plan_courses : planned
     users ||--o{ reviews : writes
+    users |o--o{ reviews : moderates
     courses ||--o{ reviews : "reviewed"
+    reviews ||--o{ review_scans : "scanned by AI"
     users ||--o{ saved_courses : saves
     courses ||--o{ saved_courses : "saved"
     users ||--o| user_points : has
@@ -137,6 +139,16 @@ erDiagram
         int user_id FK
         int course_id FK
         int overall_rating
+        review_status status
+        int scan_attempts
+        int moderated_by FK
+    }
+    review_scans {
+        int review_scan_id PK
+        int review_id FK
+        varchar verdict
+        varchar category
+        varchar reason
     }
     saved_courses {
         int saved_course_id PK
@@ -233,7 +245,8 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 | `users_invitations` | อีเมลที่ Admin เชิญล่วงหน้าพร้อม role | `email` (unique), `role` (default `staff`) |
 | `study_plans` | แผนการเรียนของนักศึกษา 1 คนมีได้หลายแผน (BE จำกัดไม่เกิน 5) | `user_id`, `curriculum_version_id`, `track_id` (NULL = ยังไม่เลือก track), `plan_name`, `is_default` (แผนหลัก ได้แผนเดียวต่อ user — unique index) |
 | `study_plan_courses` | วิชาที่นักศึกษาเพิ่มเองใน plan | PK `study_plan_course_id`, unique (`study_plan_id`, `course_id`, `study_year`, `study_semester`), `study_year` (1–4+), `study_semester` (1–2) |
-| `reviews` | รีวิวรายวิชา 1 คนต่อ 1 วิชา แก้/ลบไม่ได้ | unique (`user_id`, `course_id`), `overall_rating`, `difficulty_rating`, `workload_rating`, `comment`, `status` |
+| `reviews` | รีวิวรายวิชา 1 คนต่อ 1 วิชา ผู้เขียนแก้ได้ (กลับเป็น `pending` แล้ว scan ใหม่) | unique (`user_id`, `course_id`), `overall_rating`, `difficulty_rating`, `workload_rating`, `comment`, `status` (index + partial index `updated_at` WHERE `pending` สำหรับ retry job), `scan_attempts` (>= 0, default 0), `moderated_by` (FK → `users`, Staff ที่จัดการ), `moderation_reason`, `moderated_at`; `hidden` / `deleted` ต้องมี moderated_* ครบ (CHECK) |
+| `review_scans` | ประวัติการตรวจรีวิวด้วย AI ทุกครั้ง (append-only, หลายแถวต่อรีวิว) | `review_id` (FK → `reviews`, ON DELETE CASCADE), `verdict` (`pass` / `flag` / `error`), `category` (`spam`, `profanity`, `off_topic`, `personal_attack`, `scanner_error`), `reason` (≤ 300 ตัวอักษร แสดงให้ผู้เขียน/Staff), `model`, `latency_ms` (>= 0), `created_at`; index (`review_id`, `created_at` DESC) |
 | `saved_courses` | วิชาที่นักศึกษาบันทึกไว้ (favorite) | unique (`user_id`, `course_id`), `created_at` |
 | `tags`, `course_tags` | tag ของรายวิชา (ยังไม่มีข้อมูล) | `tag_name` (unique) |
 | `user_points` | ยอดแต้มปัจจุบัน 1 แถวต่อ user | PK `user_id`, `balance` (CHECK >= 0) |
@@ -245,7 +258,7 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 | enum | ค่า |
 | --- | --- |
 | `user_role` | `student`, `staff`, `admin` |
-| `review_status` | `visible`, `hidden` |
+| `review_status` | `pending`, `approved`, `flagged`, `hidden`, `deleted` (ตัวพิมพ์เล็กทั้งหมด; หน้าเว็บแสดงเฉพาะ `approved`) |
 | `point_transaction_type` | `signup_bonus`, `earn_review`, `spend_unlock`, `spend_shop` |
 | `shop_item_category` | `frame`, `badge`, `name_color` |
 
@@ -256,6 +269,17 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 - plan เก็บเฉพาะวิชาที่นักศึกษาเพิ่มเอง วิชาบังคับ planner ดึงจาก `curriculum_category_courses` กับ `track_courses` อัตโนมัติ
 - `study_year`/`study_semester` เป็นชั้นปีของนักศึกษา ไม่ใช่ปีการศึกษา (ต่างจาก mock ทะเบียน)
 - แต้ม: ได้จากรีวิวหลังผ่าน AI Scanner, Staff ซ่อนรีวิวทีหลังไม่หักคืน, ปลดล็อกวิชาครั้งเดียวถาวร — backend ต้อง insert `point_transactions` + update `user_points` (+ insert `review_unlocks` ถ้าปลดล็อก หรือ `user_items` ถ้าแลกของ) ใน DB transaction เดียว
+- AI Scanner (SCRUM-295): สถานะรีวิว
+  ```
+  เขียน/แก้ ─► pending ─► (pass) approved
+                       └► (flag) flagged ─► Staff: approved / hidden
+  ผู้เขียนแก้ flagged / hidden ─► pending (scan ใหม่)
+  ```
+  - `review_scans.verdict` → `category`: `pass` = ว่าง, `flag` = `spam` / `profanity` / `off_topic` / `personal_attack` (ต้องมี), `error` = ว่าง (ล้มเหลว 1 ครั้ง) หรือ `scanner_error` (ครั้งที่ 3 → flagged) (CHECK)
+  - `error` = AI ล่ม/timeout รีวิวยังเป็น `pending` ให้ retry job หยิบไป scan ใหม่ (เรียง `updated_at` เก่าสุดก่อน)
+  - `scan_attempts` = จำนวนครั้งที่ scan ตั้งแต่แก้ไขล่าสุด: BE +1 ใน transaction เดียวกับ insert `review_scans`, reset เป็น 0 (+ อัปเดต `updated_at`) เมื่อผู้เขียนแก้รีวิว ใช้จำกัดจำนวน retry
+  - แต้ม `earn_review` ให้ครั้งแรกที่ได้ `pass` เท่านั้น (unique index เดิม กันได้แต้มซ้ำเมื่อแก้แล้ว scan ใหม่)
+  - PDPA: ห้ามเก็บ prompt / response ดิบ หรือข้อมูลส่วนบุคคลใน `review_scans` เก็บแค่ผลสรุปกับเหตุผลสั้นๆ
 - ร้านแลกแต้ม: `user_items.category` เก็บซ้ำกับ `shop_items` เพื่อให้ DB บังคับ "ใส่ได้หมวดละ 1 ชิ้น" เอง, composite FK (`shop_item_id`, `category`) กันค่าไม่ตรงกัน — ตอน insert ให้อ่าน `category` จาก `shop_items` มาใส่
 - ปีที่เกิน 4 ไม่เก็บใน DB: frontend แสดงตารางเปล่า max(`study_year`)+1 จนกว่าจะเพิ่มวิชา
 
@@ -288,6 +312,10 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 
 - users mock: นักศึกษา 5 คน + `staff.mock@ad.sit.kmutt.ac.th` + `admin.mock@ad.sit.kmutt.ac.th` (login จริงไม่ได้ ไม่มี Microsoft account)
 - invitations: `staff.mock` กับ `staff.pending` (เชิญแล้วยังไม่ login)
+- รีวิว (`mock_04` + `mock_06`): 21 รีวิว — approved 14, pending 2, flagged 3, hidden 1, deleted 1; Kan (67130500003) ยังไม่มีรีวิว
+  - pending: Plaifah INT140 (`scan_attempts` 0 ยังไม่เคย scan), Mint INT140 (`scan_attempts` 1, scan error timeout → รอ retry)
+  - flagged (ไม่ได้แต้ม): Tham INT130 `spam`, Mint INT150 `profanity`, Plaifah INT131 `personal_attack`
+  - `review_scans` 17 แถว: pass 13 (approved ที่มี comment), flag 3, error 1
 - enrolment สร้างจากวิชาบังคับตามแผนมาตรฐาน + วิชาบังคับของ track + วิชาเลือกบางตัว เช็คแล้วไม่ขัด prerequisite (ยกเว้น LNG220 ที่ถือว่าได้ยกเว้น LNG120 จาก O-NET)
 
 ที่มาข้อมูล: วิชาบังคับก่อนและแผนการศึกษาจาก [เล่มหลักสูตร IT 2567 ฉบับย่อ](https://www.sit.kmutt.ac.th/wp-content/uploads/2025/07/%E0%B8%A3%E0%B8%B2%E0%B8%A2%E0%B8%A5%E0%B8%B0%E0%B9%80%E0%B8%AD%E0%B8%B5%E0%B8%A2%E0%B8%94%E0%B8%89%E0%B8%9A%E0%B8%B1%E0%B8%9A%E0%B8%A2%E0%B9%88%E0%B8%AD-BSC-IT-2567.pdf), วิชาเลือกเสรีจาก [สำนักงานทะเบียน มจธ.](https://regis.kmutt.ac.th/service/meangpa/164/art164.pdf) และ [GenEd KMUTT](https://gened.kmutt.ac.th/allcourse/) — ชื่อไทยวิชา LNG/SSC แปลเอง ยังไม่ได้เทียบเอกสารจริง

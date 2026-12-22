@@ -38,6 +38,7 @@ jobs:
           psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_03_registrar_users_plans.sql
           psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_04_reviews.sql
           psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_05_points.sql
+          psql -h localhost -U postgres -d capstone_test -v ON_ERROR_STOP=1 -f mockdata/mock_06_ai_scanner.sql
 
           result="$(psql -h localhost -U postgres -d capstone_test -X -A -t -f scripts/check.sql)"
           printf '%s\n' "$result"
@@ -47,8 +48,8 @@ jobs:
             exit 1
           fi
 
-          review_counts="$(psql -h localhost -U postgres -d capstone_test -X -A -t -c "SELECT count(*), count(*) FILTER (WHERE status = 'visible'), count(*) FILTER (WHERE status = 'hidden') FROM reviews")"
-          if [[ "$review_counts" != "16|15|1" ]]; then
-            echo "Review seed check failed: expected 16 reviews (15 visible, 1 hidden), got $review_counts"
+          review_counts="$(psql -h localhost -U postgres -d capstone_test -X -A -t -c "SELECT count(*), count(*) FILTER (WHERE status = 'approved'), count(*) FILTER (WHERE status = 'pending'), count(*) FILTER (WHERE status = 'flagged'), count(*) FILTER (WHERE status = 'hidden'), count(*) FILTER (WHERE status = 'deleted') FROM reviews")"
+          if [[ "$review_counts" != "21|14|2|3|1|1" ]]; then
+            echo "Review seed check failed: expected 21 reviews (14 approved, 2 pending, 3 flagged, 1 hidden, 1 deleted), got $review_counts"
             exit 1
           fi
