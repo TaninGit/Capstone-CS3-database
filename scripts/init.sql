@@ -1,3 +1,13 @@
+-- ============================================================
+-- init.sql = ที่เดียวที่กำหนด schema ของ planIT (ตาราง, enum, index, constraint)
+-- รันซ้ำได้ทุกครั้ง: ล้างของเดิมทั้งหมดก่อน แล้วสร้างใหม่ตามไฟล์นี้
+-- ห้ามให้ backend สร้าง/แก้ schema เอง (backend ตั้ง spring.jpa.hibernate.ddl-auto=validate)
+-- ============================================================
+SET client_min_messages = warning;
+DROP SCHEMA IF EXISTS public CASCADE;
+CREATE SCHEMA public AUTHORIZATION CURRENT_USER;
+GRANT USAGE ON SCHEMA public TO PUBLIC;
+
 CREATE TYPE "user_role" AS ENUM (
   'student',
   'staff',
