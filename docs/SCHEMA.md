@@ -1,6 +1,6 @@
 # planIT Database Schema
 
-ฐานข้อมูล PostgreSQL ของ planIT มี 27 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
+ฐานข้อมูล PostgreSQL ของ planIT มี 28 ตาราง แบ่งเป็น 4 ส่วน: หลักสูตร, Track, ผู้ใช้/แผนการเรียน/รีวิว และ mock ระบบทะเบียน ข้อมูลหลักสูตรอิงหลักสูตร วท.บ. IT 2567 (128 หน่วยกิต)
 
 Backend ใช้ `spring.jpa.hibernate.ddl-auto=validate` — คอลัมน์ที่ entity map ต้องมีใน DB ไม่งั้น start ไม่ขึ้น (คอลัมน์ที่ DB มีเกินไม่เป็นไร) แก้ schema แล้วต้องแก้ entity ใน PR ฝั่ง backend คู่กัน
 
@@ -32,6 +32,8 @@ erDiagram
     users ||--o{ reviews : writes
     users |o--o{ reviews : moderates
     courses ||--o{ reviews : "reviewed"
+    reviews ||--o{ review_reports : reported
+    users ||--o{ review_reports : reports
     reviews ||--o{ review_scans : "scanned by AI"
     users ||--o{ saved_courses : saves
     courses ||--o{ saved_courses : "saved"
@@ -143,6 +145,13 @@ erDiagram
         int scan_attempts
         int moderated_by FK
     }
+    review_reports {
+        int report_id PK
+        int review_id FK
+        int reporter_user_id FK
+        varchar reason_code
+        text details
+    }
     review_scans {
         int review_scan_id PK
         int review_id FK
@@ -246,6 +255,7 @@ Track คือ "แผนการเรียน" 9 แผนของหล�
 | `study_plans` | แผนการเรียนของนักศึกษา 1 คนมีได้หลายแผน (BE จำกัดไม่เกิน 5) | `user_id`, `curriculum_version_id`, `track_id` (NULL = ยังไม่เลือก track), `plan_name`, `is_default` (แผนหลัก ได้แผนเดียวต่อ user — unique index) |
 | `study_plan_courses` | วิชาที่นักศึกษาเพิ่มเองใน plan | PK `study_plan_course_id`, unique (`study_plan_id`, `course_id`, `study_year`, `study_semester`), `study_year` (1–4+), `study_semester` (1–2) |
 | `reviews` | รีวิวรายวิชา 1 คนต่อ 1 วิชา ผู้เขียนแก้ได้ (กลับเป็น `pending` แล้ว scan ใหม่) | unique (`user_id`, `course_id`), `overall_rating`, `difficulty_rating`, `workload_rating`, `comment`, `status` (index + partial index `updated_at` WHERE `pending` สำหรับ retry job), `scan_attempts` (>= 0, default 0), `moderated_by` (FK → `users`, Staff ที่จัดการ), `moderation_reason`, `moderated_at`; `hidden` / `deleted` ต้องมี moderated_* ครบ (CHECK) |
+| `review_reports` | รายงานรีวิวโดยผู้ใช้ | `review_id` (FK → `reviews`), `reporter_user_id` (FK → `users`), `reason_code`, `details`, `created_at`; unique (`review_id`, `reporter_user_id`) |
 | `review_scans` | ประวัติการตรวจรีวิวด้วย AI ทุกครั้ง (append-only, หลายแถวต่อรีวิว) | `review_id` (FK → `reviews`, ON DELETE CASCADE), `verdict` (`pass` / `flag` / `error`), `category` (`spam`, `profanity`, `off_topic`, `personal_attack`, `scanner_error`), `reason` (≤ 300 ตัวอักษร แสดงให้ผู้เขียน/Staff), `model`, `latency_ms` (>= 0), `created_at`; index (`review_id`, `created_at` DESC) |
 | `saved_courses` | วิชาที่นักศึกษาบันทึกไว้ (favorite) | unique (`user_id`, `course_id`), `created_at` |
 | `tags`, `course_tags` | tag ของรายวิชา (ยังไม่มีข้อมูล) | `tag_name` (unique) |
