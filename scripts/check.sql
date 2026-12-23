@@ -36,6 +36,7 @@ WITH checks (sort, item, actual, expected) AS (
     (135, 'scan: flagged ที่ scan ล่าสุดไม่ใช่ flag', (SELECT count(*) FROM reviews r WHERE r.status = 'flagged' AND (SELECT s.verdict FROM review_scans s WHERE s.review_id = r.review_id ORDER BY s.created_at DESC, s.review_scan_id DESC LIMIT 1) IS DISTINCT FROM 'flag'), 0),
     (136, 'scan: pending ที่ scan_attempts ≠ จำนวน scan หลังแก้ไขล่าสุด', (SELECT count(*) FROM reviews r WHERE r.status = 'pending' AND r.scan_attempts <> (SELECT count(*) FROM review_scans s WHERE s.review_id = r.review_id AND s.created_at >= r.updated_at)), 0),
     (137, 'scan: pending ที่มี pass/flag หลังแก้ไขล่าสุด', (SELECT count(*) FROM reviews r WHERE r.status = 'pending' AND EXISTS (SELECT 1 FROM review_scans s WHERE s.review_id = r.review_id AND s.created_at >= r.updated_at AND s.verdict <> 'error')), 0),
+    (138, 'index: review_scans(created_at) สำหรับ scanner status', (SELECT count(*) FROM pg_indexes WHERE tablename = 'review_scans' AND indexdef LIKE '%(created_at)'), 1),
     (119, 'fn: mock_clone_student',           (SELECT count(*) FROM pg_proc WHERE proname = 'mock_clone_student'), 1),
     (201, 'credits: รวมทุกหมวด = total_credits', (SELECT sum(required_credits) FROM curriculum_categories),
                                                  (SELECT total_credits FROM curriculum_versions WHERE academic_year = 2567))
