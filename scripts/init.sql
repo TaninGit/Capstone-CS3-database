@@ -479,4 +479,7 @@ CREATE TABLE "review_scans" (
 -- ผล scan ล่าสุดของรีวิว
 CREATE INDEX ON "review_scans" ("review_id", "created_at" DESC);
 
+-- หน้า scanner status ของ Staff: นับผลตรวจ 1 ชั่วโมงล่าสุด + เวลา scan สำเร็จ/error ล่าสุด
+CREATE INDEX ON "review_scans" ("created_at");
+
 ALTER TABLE "review_scans" ADD FOREIGN KEY ("review_id") REFERENCES "reviews" ("review_id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
